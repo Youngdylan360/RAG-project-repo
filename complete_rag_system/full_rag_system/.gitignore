@@ -1,0 +1,25 @@
+# Local environment secrets
+home_routes/.env
+.env
+.env.*
+!.env.example
+
+# Local databases and generated vector stores
+**/*.sqlite3
+db.sqlite3
+Chunk_embeddings_db/
+**/Chunk_embeddings_db/
+**/chroma.sqlite3
+
+# Python virtual environments and cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# Local logs and temp files
+*.log
+*.tmp

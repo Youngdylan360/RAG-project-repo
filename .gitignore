@@ -1,0 +1,26 @@
+# Environment variables and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Local virtual environments and package caches
+.venv/
+venv/
+**/.venv/
+**/venv/
+**/env/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Local databases and vector stores
+**/*.sqlite3
+db.sqlite3
+**/Chunk_embeddings_db/
+**/chroma.sqlite3
+
+# Logs and temporary files
+*.log
+*.tmp
