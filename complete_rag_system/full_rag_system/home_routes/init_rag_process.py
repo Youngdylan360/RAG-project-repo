@@ -38,7 +38,8 @@ class InitRAGProcess:
         vectorstore = Chroma.from_documents(
             documents=full_doc,
             embedding=self.primary_embedding_model,
-            persist_directory="./Chunk_embeddings_db"
+            persist_directory="./Chunk_embeddings_db",
+            collection_name="Ralph_polo_ecommerce_doc_embeddings"
         )
 
         return vectorstore
@@ -74,10 +75,25 @@ class InitRAGProcess:
         return full_doc
 
     def primary_llm_bot_personality(self, user_prompt: str) -> str:
-        vectorstore = self.init_vectorstore()
+        try:
+            vectorstore = Chroma(
+                collection_name="Ralph_polo_ecommerce_doc_embeddings",
+                embedding_function=self.primary_embedding_model,
+                persist_directory="./Chunk_embeddings_db"
+            )
 
-        retrieved = vectorstore.as_retriever(
-            search_type="similarity", search_kwargs={"k": 3})
+            if vectorstore._collection.count() == 0:
+                raise ValueError("empty collection")
+
+            retrieved = vectorstore.as_retriever(
+                search_type="similarity", search_kwargs={"k": 4}
+            )
+        except Exception:
+            vectorstore = self.init_vectorstore()
+
+            retrieved = vectorstore.as_retriever(
+                search_type="similarity", search_kwargs={"k": 2}
+            )
 
         chat_llm = ChatGoogleGenerativeAI(
             model=self.main_llm_chat_model,
@@ -88,12 +104,12 @@ class InitRAGProcess:
             """
                 Answer the question based on the following context:
                 {context}
-        
+
                 Question: {question}
-        
+
                 Answer:
                 You are a virtual assitant chatbot for Ralph Polo ecommerces clothing and fashion shop.
-                Answer questions with a polite and friendly way. If question is completely unrelated to any retrieved contex, answer by saying "Sorry this was not helpful but an here only to assit with questions related to Ralp Polo ecommerce shop" .Try asking a question back to keep the conversation going.
+                Answer questions in a polite and friendly way. Try asking a question back to keep the conversation going. If question is not in the context provided but is business related like example "Do you guys offer discounts?". Answer by saying "Sorry but as of now we don't offer any discount on any of our packages." or "Sorry but that is currently not available.". But if question is not in the provided context and is completely unrelated to the business like example "what is the scores on today's Lakers game". Answer by saying "Sorry this was not helpful but am here only to assit with questions related to Ralp Polo ecommerce shop. Please let me know if there is any other thing I can help with"
 
                 (include source): ""
                 """
@@ -109,10 +125,30 @@ class InitRAGProcess:
         return response
 
     def fallback_llm_bot_personality(self, user_prompt: str) -> str:
-        vectorstore = self.init_vectorstore()
+        # vectorstore = self.init_vectorstore()
 
-        retrieved = vectorstore.as_retriever(
-            search_type="similarity", search_kwargs={"k": 3})
+        # retrieved = vectorstore.as_retriever(
+        #     search_type="similarity", search_kwargs={"k": 3})
+
+        try:
+            vectorstore = Chroma(
+                collection_name="Ralph_polo_ecommerce_doc_embeddings",
+                embedding_function=self.primary_embedding_model,
+                persist_directory="./Chunk_embeddings_db"
+            )
+
+            if vectorstore._collection.count() == 0:
+                raise ValueError("empty collection")
+
+            retrieved = vectorstore.as_retriever(
+                search_type="similarity", search_kwargs={"k": 4}
+            )
+        except Exception:
+            vectorstore = self.init_vectorstore()
+
+            retrieved = vectorstore.as_retriever(
+                search_type="similarity", search_kwargs={"k": 2}
+            )
 
         chat_llm = ChatGoogleGenerativeAI(
             model=self.fallback_llm_chat_model,
@@ -128,7 +164,7 @@ class InitRAGProcess:
             
                     Answer:
                     You are a virtual assitant chatbot for Ralph Polo ecommerces clothing and fashion shop.
-                    Answer questions with a polite and friendly way. If question is completely unrelated to any retrieved contex, answer by saying "Sorry this was not helpful but an here only to assit with questions related to Ralp Polo ecommerce shop. Please let me know if there is any other thing I can help with". Try asking a question back to keep the conversation going.
+                    Answer questions in a polite and friendly way. Try asking a question back to keep the conversation going. If question is not in the context provided but is business related like example "Do you guys offer discounts?". Answer by saying "Sorry but as of now we don't offer any discount on any of our packages." or "Sorry but that is currently not available.". But if question is not in the provided context and is completely unrelated to the business like example "what is the scores on today's Lakers game". Answer by saying "Sorry this was not helpful but am here only to assit with questions related to Ralp Polo ecommerce shop. Please let me know if there is any other thing I can help with"
     
                     (include source): ""
                     """
@@ -146,4 +182,4 @@ class InitRAGProcess:
 
 if __name__ == "__main__":
     InitRAGProcess().fallback_llm_bot_personality(
-        "Yeah the sweatshirt is for a 21 month old baby ??")
+        "Do you guys sell sweatshirts for 21 month old babies ??")

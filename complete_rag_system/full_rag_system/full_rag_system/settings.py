@@ -139,3 +139,5 @@ REST_FRAMEWORK = {
         'user': '60/min'
     }
 }
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

@@ -1,4 +1,6 @@
 ﻿import os
+import time
+from .agentic_routing import Route_models
 import django
 from rest_framework import response
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "full_rag_system.settings")
@@ -8,11 +10,7 @@ django.setup()
 class TokenBudget:
     def __init__(self, max_tokens_per_req: int = 450):
         self.max_per_req = max_tokens_per_req
-        self.usage = {
-            "total_input": 0,
-            "total_output": 0,
-            "requests": 0,
-        }
+        self.init_llm = Route_models()
 
     def estimate_token(self, text: str) -> int:
         estimate = int(len(text.split()) * 1.3)
@@ -22,10 +20,18 @@ class TokenBudget:
         tokens = self.estimate_token(text)
         return tokens <= self.max_per_req, tokens
 
-    def recorde_usage(self, input_tokens: int, output_tokens: int):
-        self.usage["total_input"] += input_tokens
-        self.usage["total_output"] += output_tokens
-        self.usage["requests"] += 1
+    def llm_invoke_time(self, query: str) -> tuple:
+        start = time.perf_counter()
+        response = self.init_llm.invoke_graph(query)
+        end = time.perf_counter()
+        latency = round((end - start))
+        return (latency, response)
+
+    def recorde_usage(self, *args):
+        from .models import metrics
+        id, token_in, token_out, latency, model_used, retry_count = args
+        metrics.objects.create(metrics_id_id=id, token_input=token_in, token_output=token_out,
+                               latency=latency, model_used=model_used, retry_count=retry_count)
 
 
 class BudgetedLLM:
@@ -33,36 +39,62 @@ class BudgetedLLM:
         self.budget = TokenBudget(max_tokens_per_req=max_token)
         self.max_prompt = "Max prompt length exceeded"
         self.within_limit = "Prompt within limit"
+        self.absent_in_context = ['currently not available', 'Sorry but as of now we don\'t offer any discount on any of our packages.',
+                                  'Sorry this was not helpful but am here only to assit with questions related to Ralp Polo ecommerce shop. Please let me know if there is any other thing I can help with', 'Sorry']
 
     def invoke(self, query: str, id: str) -> str | None:
-        from .models import token_abuse
+        from .models import token_abuse, knowledge_base_absent, user_prompts
 
         within_budget, token = self.budget.check_budget(query)
 
         if not within_budget:
             try:
                 count = token_abuse.objects.filter(abuse_id_id=id).last()
-                token_sum = count.token_count + 1
                 abuse_sum = count.abuse_count + 1
                 token_abuse.objects.create(
-                    abuse_id_id=id, prompt=query, abuse_count=abuse_sum, token_count=token_sum)
+                    abuse_id_id=id, prompt=query, abuse_count=abuse_sum, token_count=token)
             except Exception as e:
                 abuse_data = token_abuse.objects.create(
                     abuse_id_id=id, prompt=query, abuse_count=1, token_count=1)
 
             return self.max_prompt
 
-        print("Prompt token value still within limit", token)
-        output_token = self.budget.estimate_token(query)
-        self.budget.recorde_usage(token, output_token)
-        return
+        latency, response = self.budget.llm_invoke_time(query)
+        res_text = response["message"][1].content
+        errors = response["error"]
+        retry_count = response["retry_count"]
+        model_used = response["model_used"]
+        if not errors:
+            errors = "None"
 
-    def get_stats(self) -> dict:
-        return self.budget.usage
+        for context in self.absent_in_context:
+            if context in res_text:
+                save_absent_data = knowledge_base_absent.objects.create(
+                    absent_id_id=id, prompt=query, llm_response=res_text)
+
+                output_token = self.budget.estimate_token(res_text)
+                self.budget.recorde_usage(
+                    id, token, output_token, latency, model_used, retry_count)
+                return res_text
+
+        try:
+            latest_prompt = user_prompts.objects.filter(prompt_id_id=id).last()
+            sum_requests = latest_prompt.total_request + 1
+            save_complete_prompt = user_prompts.objects.create(
+                prompt_id_id=id, status=True, user_prompt=query, injectors="None", errors=errors, llm_response=res_text, total_request=sum_requests)
+        except Exception as e:
+            save_complete_prompt = user_prompts.objects.create(
+                prompt_id_id=id, status=True, user_prompt=query, injectors="None", errors=errors, llm_response=res_text, total_request=1)
+
+        output_token = self.budget.estimate_token(res_text)
+        self.budget.recorde_usage(
+            id, token, output_token, latency, model_used, retry_count)
+
+        return res_text
 
 
 if __name__ == "__main__":
     BudgetedLLM().invoke(
-        "product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5 cm.product description: 2p Claw Hair clip Accessories Transparent Greyish Beige Dark Mole EQ & Special Collections Ladies Accessories Ladieswear Womens Small accessories Accessories Plastic hair claws. Width 3.5.",
+        "How do I sign up with you guys ?",
         "7913b3f738b94f59abee851d86f3c5c1",
     )

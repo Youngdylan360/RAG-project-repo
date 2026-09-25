@@ -39,5 +39,5 @@ def prep_knowledge_base_doc():
         print("there was an error exicuting this file", e)
 
 
-if __name__ == "__main__":
-    prep_knowledge_base_doc()
+# if __name__ == "__main__":
+#     prep_knowledge_base_doc()

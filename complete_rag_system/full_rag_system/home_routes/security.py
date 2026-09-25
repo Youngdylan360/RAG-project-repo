@@ -27,7 +27,7 @@ class InputSanitizers():
         # checking if any of the prompt injections match with the injection package
         for pattern in self.pattern:
             if pattern.search(text):
-                return False, f"harmful prompt detected and blocked by our system. I am here to help about questions related to westcoast roofing"
+                return False, f"harmful prompt detected and blocked by our system. I am here to help about questions related to Ralph Polo clothing shop"
         return True, None
 
     def clean(self, text: str) -> str:

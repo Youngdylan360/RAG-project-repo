@@ -53,3 +53,30 @@ class token_abuse(models.Model):
     abuse_count = models.IntegerField(default=0)
     token_count = models.IntegerField(default=0)
     created_at = models.DateTimeField(default=timezone.now)
+
+
+class knowledge_base_absent(models.Model):
+    absent_id = models.ForeignKey(
+        "user_profile",
+        on_delete=models.PROTECT,
+        to_field="user_id",
+        related_name="knowledge_base_absent"
+    )
+    prompt = models.CharField(max_length=3000)
+    llm_response = models.CharField(max_length=3000)
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+class metrics(models.Model):
+    metrics_id = models.ForeignKey(
+        "user_profile",
+        on_delete=models.PROTECT,
+        to_field="user_id",
+        related_name="metrics"
+    )
+    token_input = models.IntegerField(default=0)
+    token_output = models.IntegerField(default=0)
+    latency = models.CharField(max_length=20)
+    model_used = models.CharField(max_length=20)
+    retry_count = models.CharField(max_length=20)
+    created_at = models.DateTimeField(default=timezone.now)

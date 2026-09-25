@@ -37,10 +37,8 @@ class Route_models:
                         "Invalid primary model configuration. OR primary model is empty ")
 
                 message = state["message"]
-                print("primary model invoke")
                 response = llm_invoke_response.primary_llm_bot_personality(
                     message[-1].content)
-                print("primary model response", response)
                 return {
                     "message": [AIMessage(content=str(response))],
                     "error": None,
@@ -48,7 +46,6 @@ class Route_models:
                     "model_used": "primary"
                 }
             except Exception as e:
-                print("primary model failed with:", e)
                 return {
                     "message": state.get("message", []),
                     "error": str(e),
@@ -67,8 +64,6 @@ class Route_models:
                 response = llm_invoke_response.fallback_llm_bot_personality(
                     message[-1].content)
 
-                print(f"Response from fallback model: {response}")
-
                 return {
                     "message": [AIMessage(content=str(response))],
                     "error": None,
@@ -76,7 +71,6 @@ class Route_models:
                     "model_used": "fallback"
                 }
             except Exception as e:
-                print("fallback model failed with:", e)
                 return {
                     "message": state.get("message", []),
                     "error": str(e),
@@ -111,12 +105,7 @@ class Route_models:
             if state.get("error") is None:
                 return "done"
             else:
-                print("error was returned")
                 return "error"
-
-        def test_graph(state: AgentState):
-            print("testing agent state ", state)
-            return "done"
 
         graph = StateGraph(AgentState)
 

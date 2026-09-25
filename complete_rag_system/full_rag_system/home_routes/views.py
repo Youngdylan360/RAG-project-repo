@@ -45,40 +45,34 @@ def homepage(req):
 @api_view(['POST'])
 def invoke_llm(req):
     if req.method == "POST":
-        incoming_query = json.loads(req.body.decode('utf-8'))
-        message = incoming_query["message"]
-        id = incoming_query["user_id"]
-        security = SecurityPipeline()
-        result = {}
-        status, llm_inquery, malware = security.check_input(message)
-        result.update({
-            "status": status,
-            "user_prompt": llm_inquery,
-            "injectors": malware
-        })
+        try:
+            incoming_query = json.loads(req.body.decode('utf-8'))
+            message = incoming_query["message"]
+            id = incoming_query["user_id"]
+            security = SecurityPipeline()
+            status, llm_inquery, malware = security.check_input(message)
 
-        # user = user_profile.objects.create(browser_used="Chrome")
+            # user = user_profile.objects.create(browser_used="Chrome")
 
-        if not status:
-            save_injectors = potential_injections.objects.create(
-                injector_id_id=id, status=status, user_prompt=message, injectors=malware[0])
-            return Response(malware)
+            if not status:
+                save_injectors = potential_injections.objects.create(
+                    injector_id_id=id, status=status, user_prompt=message, injectors=malware[0])
+                return Response(malware)
 
-        # Initiate token usesage and prompt tracking
-        tracking = BudgetedLLM()
-        llm_answer = tracking.invoke(message, id)
+                # Initiate token usesage and prompt tracking
 
-        if llm_answer == "Max prompt length exceeded":
-            return Response({"message": "Sorry but your prompt currently exceeds the maximum threshold can you try sammarizing your questions "}, status=200)
+            tracking = BudgetedLLM()
+            llm_answer = tracking.invoke(llm_inquery, id)
 
-        # save_user_prompt = user_prompts.objects.create(
-        #     status=status, user_prompt=llm_inquery, injectors="Empty")
+            if llm_answer == "Max prompt length exceeded":
+                return Response({"message": "Sorry but your prompt currently exceeds the maximum threshold can you try sammarizing your questions "}, status=200)
 
-        # field_id = save_user_prompt.id
+            sanitized_outputs, potential_leaks = security.check_output(
+                llm_answer)
 
-        # route prompt to tracking to check if tokens are being abused
-
-        return Response({"message": llm_inquery}, status=200)
+            return Response({"message": sanitized_outputs}, status=200)
+        except Exception as e:
+            return Response({"message": f"Server error: {str(e)}"}, status=500)
     else:
         return Response({"message": "unauthorized"}, status=400)
 
