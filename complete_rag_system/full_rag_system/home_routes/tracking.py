@@ -90,6 +90,8 @@ class BudgetedLLM:
         self.budget.recorde_usage(
             id, token, output_token, latency, model_used, retry_count)
 
+        print(f"this is the response from our llm: \n\n {res_text}")
+
         return res_text
 
 
